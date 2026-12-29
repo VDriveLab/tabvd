@@ -1,0 +1,36 @@
+TabVD
+Copyright (c) 2026 VDrive Lab
+
+This product includes software based on the projects below. Each file concerned
+names them in its header.
+
+structured-data-models (https://github.com/NVIDIA/structured-data-models)
+Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+Licensed under the Apache License, Version 2.0.
+
+TabFM (https://github.com/google-research/tabfm)
+Copyright 2026 Google LLC. Licensed under the Apache License, Version 2.0.
+
+TabPFN (https://github.com/PriorLabs/TabPFN)
+Copyright (c) 2026 Prior Labs GmbH. Licensed under the Apache License, Version 2.0.
+
+TabPFN Extensions (https://github.com/PriorLabs/tabpfn-extensions)
+Copyright 2025 Prior Labs GmbH. Licensed under the Apache License, Version 2.0.
+
+TabICL (https://github.com/soda-inria/tabicl)
+Copyright (c) 2025, Soda team @ Inria. Licensed under the BSD 3-Clause License.
+The license text is reproduced in src/tabvd/preprocessing.py and in each file
+under src/tabvd/architectures/ that carries the code.
+
+SciPy (https://github.com/scipy/scipy)
+Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.
+All rights reserved. Licensed under the BSD 3-Clause License.
+The license text is reproduced in src/tabvd/preprocessing.py.
+
+scikit-learn (https://github.com/scikit-learn/scikit-learn)
+Copyright (c) 2007-2024 The scikit-learn developers. All rights reserved.
+Licensed under the BSD 3-Clause License.
+The license text is reproduced in src/tabvd/preprocessing.py.
+
+The pretrained model weights are not part of this package and are licensed
+separately; see the "License" section of README.md.

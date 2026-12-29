@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tabvd"
+dynamic = ["version"]
+description = "TabVD: in-context tabular foundation models for classification and regression (inference and fine-tuning)"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+    { name = "Kien Tran" },
+    { name = "Linh Le" },
+    { name = "Phong Vo" },
+    { name = "An Pham" },
+    { name = "Loi Nguyen" },
+    { name = "An Nguyen" },
+    { name = "Duc Nguyen" },
+]
+maintainers = [{ name = "Kien Tran" }]
+keywords = ["tabular", "foundation-model", "in-context-learning", "fine-tuning", "classification", "regression", "pytorch"]
+# The code is Apache-2.0; the pretrained weights are not part of this package and are licensed separately.
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = [
+    "torch>=2.7",
+    "numpy",
+    "safetensors",
+    "huggingface_hub",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.optional-dependencies]
+# the plots of tabvd.visualization, which imports matplotlib when a plot function is called
+plot = ["matplotlib>=3.6"]
+dev = [
+    "pytest",
+    "ruff",
+    "matplotlib>=3.6",
+    # the oracle of tests/test_sdm_parity.py, which is skipped without them
+    "structured-data-models>=0.3.1,<0.5",
+    "pandas",
+]
+
+[project.urls]
+Homepage = "https://github.com/VDriveLab/tabvd"
+Repository = "https://github.com/VDriveLab/tabvd"
+Issues = "https://github.com/VDriveLab/tabvd/issues"
+"Model weights" = "https://huggingface.co/vdrivelab/tabvd-small-v1.0"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tabvd.__version__" }  # read from src/tabvd/__init__.py without importing it
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

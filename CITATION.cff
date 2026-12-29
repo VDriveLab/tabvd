@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "A technical report is in preparation. Until it is available, please cite this repository with the reference below."
+title: "TabVD"
+type: software
+authors:
+  - family-names: Tran
+    given-names: Kien
+  - family-names: Le
+    given-names: Linh
+  - family-names: Vo
+    given-names: Phong
+  - family-names: Pham
+    given-names: An
+  - family-names: Nguyen
+    given-names: Loi
+  - family-names: Nguyen
+    given-names: An
+  - family-names: Nguyen
+    given-names: Duc
+contact:
+  - family-names: Tran
+    given-names: Kien
+repository-code: "https://github.com/VDriveLab/tabvd"
+url: "https://github.com/VDriveLab/tabvd"
+license: Apache-2.0
+preferred-citation:
+  type: generic
+  title: "TabVD: A Tabular Foundation Model"
+  authors:
+    - family-names: Tran
+      given-names: Kien
+    - family-names: Le
+      given-names: Linh
+    - family-names: Vo
+      given-names: Phong
+    - family-names: Pham
+      given-names: An
+    - family-names: Nguyen
+      given-names: Loi
+    - family-names: Nguyen
+      given-names: An
+    - family-names: Nguyen
+      given-names: Duc
+  year: 2026
+  url: "https://github.com/VDriveLab/tabvd"
+  notes: "VDrive Lab"
