@@ -19,7 +19,9 @@ from tabvd.recipe import DEFAULT_RECIPE, make_members, member_inputs, parse_opti
 
 AUTO = "auto"
 # The largest context an estimator takes: rows, and cells (rows times columns after the input encoding). Limits of
-# this version of the package, not of the networks: above them fit raises, and max_context brings a table under them.
+# this version of the package, not of the networks. A table of any size is taken: max_context brings it under them,
+# and max_context="auto" does so by itself (context_limit rows, as a random subsample); a context that an integer or
+# None would put above them is refused.
 MAX_CONTEXT_ROWS, MAX_CONTEXT_CELLS = 1_000_000, 10_000_000
 AUTO_QUERY_CHUNK_FLOOR = 2048  # the fewest query rows per forward pass that query_chunk="auto" picks
 FIT_PREPROCESSORS, FIT_WITH_CACHE = "fit_preprocessors", "fit_with_cache"
@@ -54,15 +56,23 @@ def check_cat_idx(cat_idx, num_features: int) -> list[int] | None:
     return sorted({int(j) for j in values})
 
 
-def check_context_size(rows: int, columns: int) -> None:
-    """Refuse a context of `rows` rows of `columns` columns above MAX_CONTEXT_ROWS or MAX_CONTEXT_CELLS."""
+def context_limit(columns: int) -> int:
+    """The most context rows of a table of `columns` columns within MAX_CONTEXT_ROWS and MAX_CONTEXT_CELLS (0: not
+    even one row)."""
+    return min(MAX_CONTEXT_ROWS, MAX_CONTEXT_CELLS // columns)
+
+
+def check_context_size(rows: int, columns: int, *, auto: bool = False) -> None:
+    """Refuse a context of `rows` rows of `columns` columns above MAX_CONTEXT_ROWS or MAX_CONTEXT_CELLS. auto: the
+    caller's max_context may be "auto", and the message names it."""
     cells = rows * columns
     if rows > MAX_CONTEXT_ROWS or cells > MAX_CONTEXT_CELLS:
-        most = min(MAX_CONTEXT_ROWS, MAX_CONTEXT_CELLS // columns)
+        most = context_limit(columns)
+        setting = f"max_context to at most {most:,}" + (', or to "auto",' if auto else "")
         raise ValueError(
             f"the context would hold {rows:,} rows of {columns:,} columns ({cells:,} cells); this version of tabvd "
             f"takes at most {MAX_CONTEXT_ROWS:,} context rows and {MAX_CONTEXT_CELLS:,} context cells. "
-            + (f"Set max_context to at most {most:,} to predict from a subsample of the rows" if most >= 1 else
+            + (f"Set {setting} to predict from a subsample of the rows" if most >= 1 else
                "The table has more columns than a single context row may hold: select columns first"))
 
 
@@ -78,9 +88,11 @@ class TabVDEstimator:
     recipe_options  the options of recipe "tabvd" for experiments, a dict (None: the defaults); see tabvd.recipe. Read
                     at the next fit
     max_context     the most context rows: None for every row of fit, an integer (above it the context is a random
-                    subsample), or "auto" for every row unless a network pass with them is estimated not to fit in
-                    the free memory of a CUDA device: then as many rows as fit, with a RuntimeWarning
-                    (tabvd.memory). Read at the next fit
+                    subsample), or "auto" for every row unless the table is above MAX_CONTEXT_ROWS or
+                    MAX_CONTEXT_CELLS, or a network pass with the rows is estimated not to fit in the free memory of
+                    a CUDA device (tabvd.memory): then as many rows as the limits and the memory allow, with a
+                    RuntimeWarning. A context that None or an integer puts above the limits is refused. Read at the
+                    next fit
     fit_mode        "fit_preprocessors" (default): fit stores the context and fits the recipe's preprocessing, and
                     every prediction call encodes the context in the network again. "fit_with_cache": fit also runs
                     the network on the context and keeps what the query rows read from it (the context cache), so a
@@ -185,28 +197,41 @@ class TabVDEstimator:
         return X
 
     def _context_cap(self, rows: int, *, copies: int = 1, least: int = 1) -> int | None:
-        """The most context rows of this fit of `rows` rows, None when every row is kept: max_context, with "auto"
-        resolved against the free memory of the device (tabvd.memory; None off CUDA) for `copies` fitted copies
-        of the members (the sub-problems of a classifier with many classes), never below `least` rows. Refuses a
-        context above MAX_CONTEXT_ROWS or MAX_CONTEXT_CELLS (for "auto": a table above them), and sets
-        context_cap_ (the result) and memory_limited_ (whether "auto" lowered the rows)."""
+        """The most context rows of this fit of `rows` rows, None when every row is kept: max_context. "auto" is
+        resolved in two steps, each with a RuntimeWarning when it lowers the rows: a table above MAX_CONTEXT_ROWS or
+        MAX_CONTEXT_CELLS keeps context_limit rows, and those are resolved against the free memory of the device
+        (tabvd.memory; None off CUDA) for `copies` fitted copies of the members (the sub-problems of a classifier
+        with many classes), never below `least` rows. Refuses a context that None or an integer puts above the
+        limits, and a table of which not one row is within them. Sets context_cap_ (the result) and memory_limited_
+        (whether "auto" lowered the rows for the memory)."""
         cap, self.memory_limited_ = self.max_context, False
         if isinstance(cap, str):  # "auto"
-            self._check_context(rows)
-            free, cap = memory.free_bytes(self.device), None
+            columns = self.n_features_
+            most = min(rows, context_limit(columns))  # the rows this version of the package takes
+            if most < 1:
+                self._check_context(rows)
+            cap = most if most < rows else None
+            taken = f"all {rows:,} rows" if cap is None else \
+                f"{most:,} rows (the most this version of tabvd takes of the table's {rows:,})"
+            advice = "Set max_context to an integer to choose the number of rows yourself" + \
+                (", or to None to keep every row" if cap is None else "")
+            free, fit = memory.free_bytes(self.device), most
             if free is not None:
-                budget = int(memory.BUDGET * free)
                 settings = dict(self._memory_settings(), copies=copies)
-                fit = max(least, memory.largest_context(rows, self.n_features_, budget, **settings))
-                if fit < rows:
-                    cap, self.memory_limited_ = fit, True
-                    need = memory.needed_bytes(rows, AUTO_QUERY_CHUNK_FLOOR, self.n_features_, share=False,
-                                               **settings)
-                    warn_caller(
-                        f"a context of all {rows:,} rows of {self.n_features_:,} columns is estimated to need "
-                        f"{need / memory.GIB:.1f} GiB on {self.device}, where {free / memory.GIB:.1f} GiB are free: "
-                        f"the context is a random subsample of {fit:,} rows (max_context=\"auto\"). Set max_context "
-                        "to an integer to choose the number of rows yourself, or to None to keep every row")
+                fit = max(least, memory.largest_context(most, columns, int(memory.BUDGET * free), **settings))
+            if fit < most:
+                cap, self.memory_limited_ = fit, True
+                need = memory.needed_bytes(most, AUTO_QUERY_CHUNK_FLOOR, columns, share=False, **settings)
+                warn_caller(
+                    f"a context of {taken} of {columns:,} columns is estimated to need "
+                    f"{need / memory.GIB:.1f} GiB on {self.device}, where {free / memory.GIB:.1f} GiB are free: "
+                    f"the context is a random subsample of {fit:,} rows (max_context=\"auto\"). {advice}")
+            elif cap is not None:
+                warn_caller(
+                    f"the table holds {rows:,} rows of {columns:,} columns ({rows * columns:,} cells), and this "
+                    f"version of tabvd takes at most {MAX_CONTEXT_ROWS:,} context rows and {MAX_CONTEXT_CELLS:,} "
+                    f"context cells: the context is a random subsample of {most:,} rows (max_context=\"auto\"). "
+                    f"{advice}")
         else:
             self._check_context(rows if cap is None else min(rows, int(cap)))
             cap = None if cap is None or cap >= rows else int(cap)
@@ -219,7 +244,7 @@ class TabVDEstimator:
 
     def _check_context(self, rows: int) -> None:
         """Refuse a context of `rows` rows above MAX_CONTEXT_ROWS or MAX_CONTEXT_CELLS."""
-        check_context_size(rows, self.n_features_)
+        check_context_size(rows, self.n_features_, auto=True)
 
     def _cat_mask(self, cat_idx: list[int] | None) -> np.ndarray | None:
         """(1, W) bool: the categorical columns of check_cat_idx's result; None stays None."""
@@ -515,11 +540,11 @@ class TabVDEstimator:
         """An unfitted estimator on a released model. `weights`: the name of a released model (a key of
         tabvd.hub.MODELS, e.g. "tabvd-small-v1.0"), the path of a weights file, or None for the default model
         (tabvd.hub.resolve_weights). Defaults: the recipe tabvd.recipe.DEFAULT_RECIPE with 8 members (num_estimators
-        None), max_context "auto" (every row unless the device memory is short), query_chunk "auto" and fit_mode
-        "fit_preprocessors" ("fit_with_cache" keeps the context cache: see the class docstring); recipe None is a
-        single forward pass. amp "auto": bfloat16
-        autocast when the file's precision is "bf16" (autocast applies on CUDA only; on the CPU the network runs in
-        float32). The other settings: see the class docstring of TabVDEstimator."""
+        None), max_context "auto" (every row unless the table is above the package's limits or the device memory is
+        short), query_chunk "auto" and fit_mode "fit_preprocessors" ("fit_with_cache" keeps the context cache: see
+        the class docstring); recipe None is a single forward pass. amp "auto": bfloat16 autocast when the file's
+        precision is "bf16" (autocast applies on CUDA only; on the CPU the network runs in float32). The other
+        settings: see the class docstring of TabVDEstimator."""
         from tabvd.checkpoint import load_config, load_network
         from tabvd.hub import resolve_weights
 

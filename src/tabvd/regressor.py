@@ -12,7 +12,8 @@ an ensemble of num_estimators members (default 8) around the network, fitted in 
 then gives the members' combined quantiles, still on the scale of the standardized target.
 
 Above max_context rows the context is a random subsample, drawn from a generator keyed by (context_key, seed,
-number of rows). max_context "auto" sets the cap from the free memory of the device (tabvd.memory).
+number of rows). max_context "auto" sets the cap from the package's limits on the context (tabvd.estimator) and the
+free memory of the device (tabvd.memory).
 """
 
 from __future__ import annotations
@@ -44,7 +45,7 @@ class TabVDRegressor(TabVDEstimator):
     z * y_scale_ + y_mean_ on the target's scale; inputs_ (the encoder of the table, tabvd.inputs), n_features_in_
     (the columns of the table) and n_features_ (those after the encoding); n_rows_in_ (the rows of fit), n_context_
     (the context rows in use), context_cap_ (the cap that applied, None when every row is in the context) and
-    memory_limited_ (whether max_context "auto" lowered the rows)."""
+    memory_limited_ (whether max_context "auto" lowered the rows for the device memory)."""
 
     task = "regression"
 

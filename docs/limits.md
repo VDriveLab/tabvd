@@ -4,9 +4,9 @@
 
 | | Trained on | Accepted | Above it |
 |---|---|---|---|
-| Context rows | up to 10,240 | 1,000,000 | `fit` raises a `ValueError`; `max_context` draws a subsample |
+| Context rows | up to 10,240 | 1,000,000 | `max_context="auto"` draws a subsample; otherwise `fit` raises a `ValueError` |
 | Columns | up to 100 | any number, within the cells | a processed member keeps 500 (below) |
-| Context cells (rows times columns) | | 10,000,000 | `fit` raises a `ValueError`; `max_context` draws a subsample |
+| Context cells (rows times columns) | | 10,000,000 | `max_context="auto"` draws a subsample; otherwise `fit` raises a `ValueError` |
 | Query rows | | any number | predicted in chunks |
 | Classes | 32 per network pass | any number | above 32: sub-problems (below) |
 
@@ -15,7 +15,11 @@
   stage, on up to 60,000 rows, will be a new revision of the weights.
 - The limits of 1,000,000 context rows and 10,000,000 context cells belong to this version of the package, not to the
   network, and may change. They count the context after `max_context` and the columns after
-  [the encoding](usage.md#text-categories-and-dates); with `max_context="auto"` a table above them is refused as with `None`.
+  [the encoding](usage.md#text-categories-and-dates), so a table of any size can be passed to `fit`. With
+  `max_context="auto"` (the default of `from_pretrained`) a table above them gets a context of as many rows as they
+  allow, 1,000,000 or 10,000,000 divided by the columns: a random subsample, drawn as `max_context=n` draws it, with a
+  `RuntimeWarning`; [the memory of the device](#memory) may lower the rows further. With `max_context=None`, or an
+  integer that leaves the context above the limits, `fit` raises a `ValueError` that names the largest integer.
 - More than 32 classes: with K classes the classifier fits T sub-problems on the same rows (error-correcting output
   codes, `tabvd.ecoc`). In each, 31 classes keep a label of their own and the others share one; the probabilities of
   the sub-problems are merged into K class probabilities. T is 8 for 33 to 248 classes and `ceil(K / 31)` above (17
@@ -42,10 +46,11 @@ include the weights. With `fit_mode="fit_with_cache"` the caches count as well: 
 and about one pass over the context, and ran in up to 1.25 times that. On a CUDA device the estimators use the
 estimate as follows; on the CPU none of it applies.
 
-- `max_context="auto"` (the default of `from_pretrained`): `fit` keeps every row when a pass with them fits in 90% of
-  the free device memory. Otherwise the context is a random subsample of as many rows as fit, drawn as `max_context=n`
-  draws it, and a `RuntimeWarning` gives the numbers; `est.memory_limited_` is `True` then, and `est.n_context_`
-  the rows in use. `max_context=None` keeps every row whatever the estimate says.
+- `max_context="auto"` (the default of `from_pretrained`): `fit` keeps every row (of a table above
+  [the limits](#table-sizes): the rows they allow) when a pass with them fits in 90% of the free device memory.
+  Otherwise the context is a random subsample of as many rows as fit, drawn as `max_context=n` draws it, and a
+  `RuntimeWarning` gives the numbers; `est.memory_limited_` is `True` then, and `est.n_context_` the rows in use.
+  `max_context=None` keeps every row whatever the estimate says.
 - `query_chunk="auto"`: a prediction takes fewer query rows per pass when a pass of as many as the context has does
   not fit, down to 256.
 - A pass that still runs out of memory is run again with half the query rows (`query_chunk="auto"` only; a

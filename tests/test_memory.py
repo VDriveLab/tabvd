@@ -152,10 +152,8 @@ def test_a_context_above_the_limits_is_refused(arch_file, task, mode, monkeypatc
     assert (shared.MAX_CONTEXT_ROWS, shared.MAX_CONTEXT_CELLS) == (1_000_000, 10_000_000)
     monkeypatch.setattr(shared, "MAX_CONTEXT_ROWS", 50)
     with pytest.raises(ValueError, match="60 rows of 5 columns .* at most 50 context rows .* max_context to at most "
-                                         "50"):
+                                         "50, or to \"auto\","):
         estimator(arch_file, task, **mode).fit(X, y, cat_idx)
-    with pytest.raises(ValueError, match="at most 50 context rows"):  # "auto" lowers for memory only
-        estimator(arch_file, task, max_context="auto", **mode).fit(X, y, cat_idx)
     with pytest.raises(ValueError, match="at most 50 context rows"):
         estimator(arch_file, task, max_context=55, **mode).fit(X, y, cat_idx)
     est = estimator(arch_file, task, max_context=50, **mode).fit(X, y, cat_idx)
@@ -168,8 +166,46 @@ def test_a_context_above_the_limits_is_refused(arch_file, task, mode, monkeypatc
         estimator(arch_file, task, **mode).fit(X, y, cat_idx)
     assert estimator(arch_file, task, max_context=40, **mode).fit(X, y, cat_idx).n_context_ == 40
     monkeypatch.setattr(shared, "MAX_CONTEXT_CELLS", 4)
-    with pytest.raises(ValueError, match="more columns than a single context row may hold"):
-        estimator(arch_file, task, **mode).fit(X, y, cat_idx)
+    for max_context in (None, "auto"):
+        with pytest.raises(ValueError, match="more columns than a single context row may hold"):
+            estimator(arch_file, task, max_context=max_context, **mode).fit(X, y, cat_idx)
+
+
+@pytest.mark.parametrize("task", TASKS)
+@pytest.mark.parametrize("mode", MODES, ids=MODE_IDS)
+def test_auto_context_takes_a_table_above_the_limits(arch_file, task, mode, monkeypatch):
+    """max_context="auto" keeps as many rows as the limits allow, as the subsample of that integer cap."""
+    X, y, Xq, cat_idx = table(task, n=60)
+    for limits, most, said in (((50, 10_000_000), 50, "60 rows of 5 columns \\(300 cells\\).* at most 50 context rows"),
+                               ((1_000_000, 200), 40, "at most 1,000,000 context rows and 200 context cells")):
+        monkeypatch.setattr(shared, "MAX_CONTEXT_ROWS", limits[0])
+        monkeypatch.setattr(shared, "MAX_CONTEXT_CELLS", limits[1])
+        with pytest.warns(RuntimeWarning, match=f"{said}.* random subsample of {most} rows "
+                                                "\\(max_context=\"auto\"\\)") as caught:
+            auto = estimator(arch_file, task, max_context="auto", **mode).fit(X, y, cat_idx)
+        assert len(caught) == 1 and caught[0].filename == __file__ and "None" not in str(caught[0].message)
+        assert (auto.n_context_, auto.n_rows_in_, auto.context_cap_, auto.memory_limited_) == (most, 60, most, False)
+        fixed = estimator(arch_file, task, max_context=most, **mode).fit(X, y, cat_idx)
+        for a, b in zip(outputs(auto, task, Xq), outputs(fixed, task, Xq)):
+            assert np.array_equal(a, b)
+        with warnings.catch_warnings():  # a table within the limits: every row, and no warning
+            warnings.simplefilter("error")
+            within = estimator(arch_file, task, max_context="auto", **mode).fit(X[:most], y[:most], cat_idx)
+        assert (within.n_context_, within.context_cap_) == (most, None)
+
+
+def test_auto_context_above_the_limits_with_short_memory(arch_file, monkeypatch):
+    """Above the limits and short of memory: the rows that fit, of those the limits allow, and one warning."""
+    X, y, _, cat_idx = table("classification", n=400)
+    monkeypatch.setattr(shared, "MAX_CONTEXT_ROWS", 350)
+    settings = dict(task="classification", recipe=None, members=1, amp=False, cached=False, share=False)
+    short_memory(monkeypatch, int(memory.needed_bytes(300, 2_048, 5, **settings) / memory.BUDGET) + 1)
+    with pytest.warns(RuntimeWarning, match="a context of 350 rows \\(the most this version of tabvd takes of the "
+                                            "table's 400\\) of 5 columns is estimated to need .* random subsample "
+                                            "of 300 rows") as caught:
+        clf = estimator(arch_file, "classification", max_context="auto").fit(X, y, cat_idx)
+    assert len(caught) == 1 and "None" not in str(caught[0].message)
+    assert (clf.n_context_, clf.context_cap_, clf.memory_limited_) == (300, 300, True)
 
 
 # --- max_context="auto" ---

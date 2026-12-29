@@ -20,7 +20,7 @@ from tabvd.hub import MODELS, resolve_weights
 from tabvd.memory import estimate_memory
 from tabvd.regressor import TabVDRegressor
 
-__version__ = "0.3.0"
+__version__ = "0.3.1"
 
 __all__ = [
     "MODELS",

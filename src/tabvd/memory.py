@@ -23,7 +23,8 @@ and ran in 1.05 to 1.25 times that peak (CACHE_OVERHEAD); a prediction afterward
 
 What the estimators do with it (tabvd.estimator), on a CUDA device only; on the CPU nothing below applies:
 
-    max_context="auto"   fit keeps every row when a prediction with them fits in the free device memory, and
+    max_context="auto"   fit keeps every row (of a table above the limits of tabvd.estimator: the rows they allow)
+                         when a prediction with them fits in the free device memory, and
                          otherwise the most rows that fit, as a random subsample (the one max_context=n gives), with
                          a RuntimeWarning that names the numbers. The default of from_pretrained
     query_chunk="auto"   a prediction takes as many query rows per pass as the context has rows (at least 2,048), or

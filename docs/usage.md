@@ -31,7 +31,7 @@ Settings of `from_pretrained` and of the constructors (also attributes of an est
 | `recipe` | `"tabvd"`, [the default recipe](inference-recipes.md) | `None` | `"tabvd"` or `"sdm"`: an ensemble; `None`: one forward pass on the raw features |
 | `num_estimators` | 8 | 8 with a recipe | members of the ensemble |
 | `recipe_options` | `None` | `None` | options of recipe `"tabvd"`, a dict; `None`: [their defaults](inference-recipes.md#options-of-recipe-tabvd) |
-| `max_context` | `"auto"` | `None` | cap on the context rows (a random subsample, stratified for classification). `None`: every row; `"auto"`: every row unless the GPU memory is short, see [Memory](limits.md#memory) |
+| `max_context` | `"auto"` | `None` | cap on the context rows (a random subsample, stratified for classification). `None`: every row; `"auto"`: every row unless the table is above [the size limits](limits.md#table-sizes) or the GPU memory is short, see [Memory](limits.md#memory) |
 | `fit_mode` | `"fit_preprocessors"` | the same | `"fit_with_cache"`: `fit` also encodes the context in the network and keeps it, see [Speed and the context cache](#speed-and-the-context-cache) |
 | `query_chunk` | `"auto"` | 2048 | query rows per network pass; `"auto"`: as many as the context has rows, at least 2048, fewer when the GPU memory is short |
 | `query_pad` | 256 | `None` | pad the query rows of a forward pass to a multiple of this many rows |

@@ -46,8 +46,7 @@ OPTIONS is its default):
                      finite cells of member 0's context rows; a column whose interquartile range is 0 is left alone,
                      and so are categorical columns, missing and infinite cells. The network standardizes a column by
                      its mean and standard deviation, so a few extreme cells otherwise squeeze all other rows of the
-                     column into one value (measured: on a table with such cells in 63 of 64 columns the clean
-                     member's error halves). A table without such cells is not changed; "keep": the raw cells
+                     column into one value. A table without such cells is not changed; "keep": the raw cells
     target_flip      regression. "alternate" (default): the members with an odd k >= 1 (1, 3, 5, 7 of 8) get the
                      negated context targets, and their quantiles are mapped back before the members are combined: the
                      quantile at level p of -Y is minus the quantile at level 1 - p of Y, so q becomes -q in reversed

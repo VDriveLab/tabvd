@@ -12,7 +12,8 @@ an ensemble of num_estimators members (default 8) around the network, fitted in 
 
 Above max_context rows the context is a stratified random subsample (every class kept; recipe "tabvd": the small
 classes over-represented, see tabvd.recipe), drawn from a generator keyed by (context_key, seed, number of rows).
-max_context "auto" sets the cap from the free memory of the device (tabvd.memory).
+max_context "auto" sets the cap from the package's limits on the context (tabvd.estimator) and the free memory of
+the device (tabvd.memory).
 
 With more classes than the network has outputs (32 for the released models) the table is answered in T sub-problems
 of at most that many labels each, by error-correcting output codes (tabvd.ecoc). A sub-problem is a classifier of its
@@ -91,9 +92,9 @@ class TabVDClassifier(TabVDEstimator):
     Fitted: classes_ (the sorted labels of fit; the columns of predict_proba); inputs_ (the encoder of the table,
     tabvd.inputs), n_features_in_ (the columns of the table) and n_features_ (those after the encoding); n_rows_in_
     (the rows of fit), n_context_ (the context rows in use), context_cap_ (the cap that applied, None when every row
-    is in the context) and memory_limited_ (whether max_context "auto" lowered the rows). Above M classes also
-    code_book_ (T, K), the label of every class in every sub-problem, and subproblems_, the T fitted classifiers;
-    both are None otherwise."""
+    is in the context) and memory_limited_ (whether max_context "auto" lowered the rows for the device memory).
+    Above M classes also code_book_ (T, K), the label of every class in every sub-problem, and subproblems_, the T
+    fitted classifiers; both are None otherwise."""
 
     task = "classification"
     code_book_: np.ndarray | None = None
