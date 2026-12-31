@@ -4,15 +4,14 @@
 
 | | Trained on | Accepted | Above it |
 |---|---|---|---|
-| Context rows | up to 10,240 | 1,000,000 | `max_context="auto"` draws a subsample; otherwise `fit` raises a `ValueError` |
+| Context rows | up to 60,000 | 1,000,000 | `max_context="auto"` draws a subsample; otherwise `fit` raises a `ValueError` |
 | Columns | up to 100 | any number, within the cells | a processed member keeps 500 (below) |
 | Context cells (rows times columns) | | 10,000,000 | `max_context="auto"` draws a subsample; otherwise `fit` raises a `ValueError` |
 | Query rows | | any number | predicted in chunks |
 | Classes | 32 per network pass | any number | above 32: sub-problems (below) |
 
-- The current revision of `tabvd-small-v1.0` is the end of its second training stage, on synthetic tables of up to
-  10,240 rows and 100 columns. Larger tables run, but they are outside what the model saw in training. The third
-  stage, on up to 60,000 rows, will be a new revision of the weights.
+- The current revision of `tabvd-small-v1.0` is the end of its third and last training stage, on synthetic tables of
+  up to 60,000 rows and 100 columns. Larger tables run, but they are outside what the model saw in training.
 - The limits of 1,000,000 context rows and 10,000,000 context cells belong to this version of the package, not to the
   network, and may change. They count the context after `max_context` and the columns after
   [the encoding](usage.md#text-categories-and-dates), so a table of any size can be passed to `fit`. With

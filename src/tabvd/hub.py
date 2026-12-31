@@ -33,7 +33,7 @@ MODELS: dict[str, Release] = {
     "tabvd-small-v0.3b": Release("vdrivelab/tabvd-small-v0.3b", "tabvd-small-v0.3b.safetensors",
                                  revision="3f914961db4c059e809ea487b4a2e58e0fe2fbb8"),
     "tabvd-small-v1.0": Release("vdrivelab/tabvd-small-v1.0", "tabvd-small-v1.0.safetensors",
-                                revision="4861ac0d3f07c2c4ecf107ca1c504f09f88972c4"),
+                                revision="15cad944d76acf39f305dd9d91d4468558e14ef4"),
 }
 DEFAULT_MODEL = "tabvd-small-v1.0"  # what from_pretrained() loads without an argument
 ENV_WEIGHTS = "TABVD_WEIGHTS"
